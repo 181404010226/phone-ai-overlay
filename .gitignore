@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+*.jks
+*.keystore
+*.apk
+*.idsig
+build_apk/
+dist/
+gateway/shots/
+gateway/logs/
+gateway/apk_version.json
+.DS_Store
+Thumbs.db

@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>AGY Neon HUD v4.0</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { background: transparent; color: #F4F7FF; font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; font-size: 12px; overflow-x: hidden; }
+  .wrap { padding: 2px 0 2px 0; max-height: 360px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  @media (orientation: landscape) { .wrap { max-height: 235px; } }
+  .wrap::-webkit-scrollbar { width: 3px; }
+  .wrap::-webkit-scrollbar-thumb { background: rgba(155, 213, 255, 0.35); border-radius: 3px; }
+
+  .meta { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+  .pill { font-size: 9.8px; font-weight: 800; color: #0B0E1A; padding: 2px 7px; border-radius: 6px; white-space: nowrap; flex-shrink: 0; background: linear-gradient(90deg, #F5C451, #C77DFF); }
+  .pill.gen { background: linear-gradient(90deg, #2EC4B6, #5AA9FF); }
+  .heard { color: #7CE0FF; font-weight: 700; font-size: 10.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; }
+  .lat { color: #A6B2D8; font-size: 9px; white-space: nowrap; flex-shrink: 0; }
+
+  /* Live Progress Card (Zero-Timeout Async Polling) */
+  .prog-box {
+    margin-top: 6px;
+    background: linear-gradient(135deg, rgba(20,34,66,0.95), rgba(26,22,52,0.95));
+    border: 1.2px solid #4EA8DE;
+    border-radius: 9px;
+    padding: 8px 10px;
+  }
+  .prog-top { display: flex; align-items: center; gap: 7px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: #2EC4B6; flex-shrink: 0; animation: pulse 1.2s ease-in-out infinite; }
+  .dot.warn { background: #F5C451; }
+  @keyframes pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.75); } }
+  .prog-title { font-size: 11.8px; font-weight: 800; color: #E8F4FF; flex: 1; }
+  .prog-time { font-size: 10.8px; font-weight: 800; color: #F5C451; font-variant-numeric: tabular-nums; }
+  .prog-sub { margin-top: 4px; font-size: 10.6px; color: #A6C8FF; line-height: 1.38; }
+
+  /* Primary Dialogue / General Reply Box */
+  .reply-box {
+    margin-top: 6px;
+    background: rgba(22, 31, 58, 0.92);
+    border-left: 3px solid #F5C451;
+    border-radius: 8px;
+    padding: 7px 9px;
+    font-size: 12.4px;
+    font-weight: 600;
+    color: #F6F9FF;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+  .reply-box.gen {
+    border-left-color: #2EC4B6;
+    font-weight: 500;
+    font-size: 12px;
+  }
+  .reply-box p { margin-bottom: 5px; }
+  .reply-box p:last-child { margin-bottom: 0; }
+  .reply-box ul { padding-left: 15px; margin: 4px 0; }
+  .reply-box li { margin-bottom: 3px; }
+  .reply-box code { background: rgba(11,14,26,0.85); color: #FFE58F; padding: 1px 4px; border-radius: 4px; font-size: 11px; }
+  .reply-box strong { color: #FFE89E; }
+
+  /* Optional Card A: Augment 3-Pick */
+  .aug-card {
+    margin-top: 6px;
+    background: linear-gradient(135deg, rgba(64,46,12,0.92), rgba(32,26,52,0.92));
+    border: 1.4px solid #F5C451;
+    border-radius: 9px;
+    padding: 6px 8px;
+  }
+  .aug-top { display: flex; align-items: center; gap: 6px; }
+  .aug-idx { font-size: 10.5px; font-weight: 900; color: #0B0E1A; background: #F5C451; padding: 1px 6px; border-radius: 5px; flex-shrink: 0; }
+  .aug-name { font-size: 12.2px; font-weight: 900; color: #FFE89E; }
+  .aug-reason { margin-top: 3px; font-size: 10.8px; color: #E4ECFF; line-height: 1.35; }
+
+  /* Custom Dynamic TFT Piece & Synergy Plan (v1.4.2) */
+  .detail { margin-top: 6px; }
+  .detail.collapsed { display: none; }
+  .plan-card {
+    background: rgba(20, 25, 48, 0.94);
+    border: 1.1px solid #3C4D85;
+    border-radius: 9px;
+    padding: 7px 8px;
+  }
+  .dir-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 5px; }
+  .dir-lbl { font-size: 10.5px; font-weight: 800; color: #FFE58F; }
+  .syn-pill {
+    font-size: 9.6px; font-weight: 800; color: #DDF3FF;
+    background: rgba(78, 168, 222, 0.2); border: 1px solid rgba(78, 168, 222, 0.55);
+    padding: 1px 6px; border-radius: 10px; white-space: nowrap;
+  }
+  .unlock { font-size: 9.4px; color: #FFB3C1; font-weight: 700; margin-bottom: 5px; }
+
+  .sec-title { font-size: 9.6px; font-weight: 800; color: #9BD5FF; margin: 5px 0 4px; letter-spacing: 0.2px; }
+  .roles-grid { display: flex; flex-direction: column; gap: 5px; }
+  .role-row {
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(12, 16, 33, 0.78);
+    border: 1px solid #2F3C6B;
+    border-radius: 8px;
+    padding: 4px 6px;
+  }
+  .role-badge {
+    font-size: 9.2px; font-weight: 900; color: #0B0E1A; padding: 2px 5px;
+    border-radius: 5px; flex-shrink: 0; background: #F5C451;
+  }
+  .role-badge.tank { background: #2EC4B6; }
+  .role-badge.sub { background: #C77DFF; }
+  .role-info { flex: 1; min-width: 0; }
+  .role-name { font-size: 11.4px; font-weight: 800; color: #F4F7FF; }
+  .role-note { font-size: 9.4px; color: #A6B8E0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .role-items { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+
+  .row { display: flex; align-items: flex-start; gap: 5px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+  .row::-webkit-scrollbar { display: none; }
+  .tile { display: flex; flex-direction: column; align-items: center; flex-shrink: 0; width: 39px; }
+  .tile.sm { width: 32px; }
+  .tile.item { width: 29px; }
+  .frame { position: relative; width: 34px; height: 34px; border-radius: 6px; border: 1.4px solid #5AA9FF; background: #0E1326; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+  .tile.sm .frame { width: 29px; height: 29px; }
+  .tile.item .frame { width: 26px; height: 26px; border-color: #F5C451; }
+  .frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .frame .fb { font-size: 8.8px; font-weight: 800; color: #F5C451; text-align: center; line-height: 1.05; }
+  .badge { position: absolute; top: 0; right: 0; font-size: 7px; font-weight: 800; padding: 0 2px; border-bottom-left-radius: 3px; background: rgba(10,14,28,0.88); }
+  .badge.lock { background: #7D1732; color: #FFE3EA; }
+  .nm { margin-top: 2px; font-size: 8.4px; font-weight: 700; color: #F4F7FF; white-space: nowrap; max-width: 39px; overflow: hidden; text-overflow: ellipsis; }
+  .tile.item .nm { color: #F5C451; max-width: 29px; font-size: 7.8px; }
+  .tag-mini { font-size: 7.6px; color: #8DE4FF; white-space: nowrap; max-width: 39px; overflow: hidden; text-overflow: ellipsis; }
+
+  .swap-list { display: flex; flex-direction: column; gap: 4px; }
+  .swap-row {
+    display: flex; align-items: center; gap: 6px;
+    background: rgba(34, 21, 42, 0.65);
+    border: 1px solid rgba(255, 130, 160, 0.35);
+    border-radius: 7px; padding: 3px 6px;
+  }
+  .swap-arrow { font-size: 11px; font-weight: 900; color: #F5C451; flex-shrink: 0; }
+  .swap-reason { font-size: 9.6px; color: #D9E2FF; flex: 1; line-height: 1.3; }
+
+  .warn { background: rgba(107,21,44,0.45); border: 1px solid #FF5E7E; border-radius: 6px; padding: 6px 8px; color: #FFC2D0; font-size: 10.8px; font-weight: 700; }
+  .idle { color: #C5D2F5; font-size: 11.4px; line-height: 1.45; padding: 4px 2px; }
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+  <div class="idle">✦ AGY Neon v1.4.2 在线：长按金球说话（金铲铲自定义棋子/羁绊，或任意长需求均支持无超时后台执行）！</div>
+</div>
+<script>
+const COST_COLOR = {1:'#8D99AE', 2:'#2EC4B6', 3:'#4EA8DE', 4:'#C77DFF', 5:'#F5C451'};
+const ALIAS = {
+  '烈娜塔':'烈娜塔·戈拉斯克','男枪':'格雷福斯','猴子':'孙悟空','悟空':'孙悟空',
+  '牛头':'阿利斯塔','天使':'凯尔','龙女':'希瓦娜','小炮':'崔丝塔娜',
+  'ez':'伊泽瑞尔','EZ':'伊泽瑞尔','vn':'薇恩','VN':'薇恩','马尔扎哈':'玛尔扎哈',
+  '乌鸦':'斯维因','狗头':'内瑟斯','鳄鱼':'雷克顿','武器':'贾克斯','青钢影':'卡蜜尔',
+  '死歌':'卡尔萨斯','寡妇':'伊芙琳','蜘蛛':'伊莉丝','木木':'阿木木','腕豪':'瑟提',
+  '宝石':'塔里克','酒桶':'古拉加斯','铁男':'莫德凯撒','芬妮':'萨勒芬妮'
+};
+let ICON_INDEX = {items:{}, champs:{}};
+let EXPANDED = true;
+fetch('/assets/icons/index.json').then(r=>r.json()).then(j=>{ ICON_INDEX = j; }).catch(()=>{});
+
+function esc(s){ return String(s||'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fmtSec(sec){
+  const s = Math.max(0, Math.round(Number(sec||0)));
+  if (s < 60) return s + 's';
+  const m = Math.floor(s / 60), r = s % 60;
+  return `${m}m${r < 10 ? '0' : ''}${r}s`;
+}
+function renderMarkdown(txt){
+  const lines = String(txt || '').replace(/\r/g, '').split('\n');
+  let out = '', inUl = false;
+  const inline = (s) => esc(s)
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  for (const raw of lines){
+    const l = raw.trim();
+    if (!l){ if (inUl){ out += '</ul>'; inUl = false; } continue; }
+    if (/^[-*•]\s+/.test(l)){
+      if (!inUl){ out += '<ul>'; inUl = true; }
+      out += `<li>${inline(l.replace(/^[-*•]\s+/, ''))}</li>`;
+    } else if (/^#{1,3}\s+/.test(l)){
+      if (inUl){ out += '</ul>'; inUl = false; }
+      out += `<p><strong>${inline(l.replace(/^#{1,3}\s+/, ''))}</strong></p>`;
+    } else {
+      if (inUl){ out += '</ul>'; inUl = false; }
+      out += `<p>${inline(l)}</p>`;
+    }
+  }
+  if (inUl) out += '</ul>';
+  return out || esc(txt);
+}
+function champImg(name){
+  const nm = ALIAS[name] || name;
+  const rel = (ICON_INDEX.champs||{})[nm];
+  return rel ? ('/assets/icons/' + rel) : '';
+}
+function itemImg(id){
+  const k = String(id||'').toLowerCase();
+  const rel = (ICON_INDEX.items||{})[k];
+  return rel ? ('/assets/icons/' + rel) : '';
+}
+function tileItem(it){
+  const src = itemImg(it.id);
+  const nm = (it.name || it.id || '').slice(0, 4);
+  return `<div class="tile item">
+    <div class="frame">${src ? `<img src="${src}">` : `<div class="fb">${esc(nm.slice(0,2))}</div>`}</div>
+    <div class="nm">${esc(nm)}</div>
+  </div>`;
+}
+function tileChamp(u, small){
+  const raw = u.name || '?';
+  const shortNm = raw.startsWith('烈娜塔') ? '烈娜塔' : raw;
+  const cost = Number(u.cost || 3);
+  const locked = Boolean(u.locked);
+  const col = locked ? '#FF5E7E' : (COST_COLOR[cost] || '#5AA9FF');
+  const src = champImg(raw);
+  const tag = u.tag ? `<div class="tag-mini">${esc(u.tag)}</div>` : '';
+  return `<div class="tile${small?' sm':''}">
+    <div class="frame" style="border-color:${col}">
+      ${src ? `<img src="${src}">` : `<div class="fb" style="color:${col}">${esc(shortNm.slice(0,3))}</div>`}
+      <div class="badge${locked?' lock':''}" style="${locked?'':`color:${col}`}">${locked?'锁':(cost+'费')}</div>
+    </div>
+    <div class="nm">${esc(shortNm)}</div>
+    ${tag}
+  </div>`;
+}
+
+window.setExpanded = function(flag){
+  EXPANDED = Boolean(flag);
+  const el = document.getElementById('detail');
+  if (el) el.classList.toggle('collapsed', !EXPANDED);
+};
+window.renderError = function(msg){
+  document.getElementById('app').innerHTML = `<div class="warn">⚠ ${esc(msg)}</div>`;
+};
+window.renderProgress = function(info){
+  const elapsed = fmtSec(info.elapsed_s || 0);
+  const stage = info.stage_msg || '后台持续执行中...';
+  const reconnecting = Boolean(info.reconnecting);
+  const mStr = String(info.model || '').toLowerCase();
+  const modeLbl = (mStr.indexOf('xhigh') >= 0 || mStr.indexOf('high') >= 0) ? '🧠 Neon 深度执行中' : '⚡ Neon 极速分析中';
+  document.getElementById('app').innerHTML = `
+    <div class="prog-box">
+      <div class="prog-top">
+        <span class="dot${reconnecting?' warn':''}"></span>
+        <span class="prog-title">${esc(modeLbl)}（无超时限制）</span>
+        <span class="prog-time">⏱ ${esc(elapsed)}</span>
+      </div>
+      <div class="prog-sub">${reconnecting ? '📶 网络波动，后台任务仍在运行，正在自动重连...' : esc(stage)}</div>
+    </div>`;
+};
+window.renderAdvice = function(resp){
+  const a = resp.advice || resp;
+  const isGen = (a.scene === 'general' || a.mode === 'general');
+  const mStr = String(resp.model || '').toLowerCase();
+  const isXHigh = mStr.indexOf('xhigh') >= 0 || mStr.indexOf('high') >= 0;
+  const pillLbl = (isXHigh ? '✦ Neon 极高' : '✦ Neon 中') + (isGen ? ' · 通用' : '');
+  const latTxt = resp.latency_ms ? fmtSec(resp.latency_ms / 1000) : '';
+  const heard = a.user_heard || (isGen ? '通用回复' : '一起看这把');
+  const reply = a.reply || a.headline || '';
+
+  let html = `<div class="meta">
+    <span class="pill${isGen?' gen':''}">${pillLbl}</span>
+    <span class="heard">${resp.has_audio ? '🎤 ' : '👁 '}${esc(heard)}</span>
+    <span class="lat">${esc(latTxt)}</span>
+  </div>`;
+
+  if (reply){
+    html += `<div class="reply-box${isGen?' gen':''}">${isGen ? renderMarkdown(reply) : esc(reply)}</div>`;
+  }
+
+  // Optional Augment 3-Pick Card (TFT only)
+  if (!isGen && a.augment && a.augment.pick_name){
+    const idx = a.augment.pick_index ? `第 ${a.augment.pick_index} 个` : '推荐';
+    html += `<div class="aug-card">
+      <div class="aug-top">
+        <span class="aug-idx">⚡ 海克斯 ${esc(idx)}</span>
+        <span class="aug-name">${esc(a.augment.pick_name)}</span>
+      </div>
+      ${a.augment.reason ? `<div class="aug-reason">${esc(a.augment.reason)}</div>` : ''}
+    </div>`;
+  }
+
+  // Custom Dynamic Piece & Synergy Plan (v1.4.2 — NO rigid 20-template comp cards!)
+  const plan = (!isGen && a.plan && typeof a.plan === 'object') ? a.plan : null;
+  if (plan){
+    const syns = Array.isArray(plan.synergies) ? plan.synergies : [];
+    const roles = Array.isArray(plan.core_roles) ? plan.core_roles : [];
+    const adds = Array.isArray(plan.add_units) ? plan.add_units : [];
+    const swaps = Array.isArray(plan.swap_out) ? plan.swap_out : [];
+
+    html += `<div id="detail" class="detail${EXPANDED?'':' collapsed'}"><div class="plan-card">`;
+
+    if (plan.direction || syns.length){
+      html += `<div class="dir-row">
+        ${plan.direction ? `<span class="dir-lbl">🧭 ${esc(plan.direction)}</span>` : '<span class="dir-lbl">🧭 发展羁绊</span>'}
+        ${syns.map(s => `<span class="syn-pill">${esc(s)}</span>`).join('')}
+      </div>`;
+    }
+    if (plan.unlock_tip){
+      html += `<div class="unlock">🔒 ${esc(plan.unlock_tip)}</div>`;
+    }
+
+    if (roles.length){
+      html += `<div class="sec-title">⚔ 核心位（主C / 主坦）与装备</div><div class="roles-grid">`;
+      roles.forEach(r => {
+        const cls = (r.role||'').indexOf('坦') >= 0 ? ' tank' : ((r.role||'').indexOf('副') >= 0 ? ' sub' : '');
+        const items = Array.isArray(r.items) ? r.items : [];
+        html += `<div class="role-row">
+          <span class="role-badge${cls}">${esc(r.role || '核心')}</span>
+          ${tileChamp({name:r.name, cost:r.cost, locked:r.locked}, true)}
+          <div class="role-info">
+            <div class="role-name">${esc(r.name)}</div>
+            ${r.note ? `<div class="role-note">${esc(r.note)}</div>` : ''}
+          </div>
+          ${items.length ? `<div class="role-items">${items.map(tileItem).join('')}</div>` : ''}
+        </div>`;
+      });
+      html += `</div>`;
+    }
+
+    if (adds.length){
+      html += `<div class="sec-title">➕ 建议优先抓 / 补强棋子</div><div class="row">
+        ${adds.map(u => tileChamp(u, false)).join('')}
+      </div>`;
+    }
+
+    if (swaps.length){
+      html += `<div class="sec-title">🔄 建议替换的低费棋子</div><div class="swap-list">`;
+      swaps.forEach(sw => {
+        const left = sw.drop ? tileChamp({name:sw.drop, cost:sw.drop_cost||1, locked:false}, true) : '';
+        const right = sw.to ? tileChamp({name:sw.to, cost:sw.to_cost||4, locked:Boolean(sw.to_locked)}, true) : '';
+        html += `<div class="swap-row">
+          ${left}
+          <span class="swap-arrow">${sw.to ? '➔' : '✕下掉'}</span>
+          ${right}
+          <div class="swap-reason">${esc(sw.reason || (sw.to ? `换 ${sw.to}` : '腾人口'))}</div>
+        </div>`;
+      });
+      html += `</div>`;
+    }
+
+    html += `</div></div>`;
+  }
+
+  document.getElementById('app').innerHTML = html;
+};
+</script>
+</body>
+</html>
